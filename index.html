@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Browser-Based PDF Editor</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            color: #333;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            padding: 30px 0;
+            color: white;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        header h1 {
+            font-size: 2.8rem;
+            margin-bottom: 10px;
+        }
+        
+        header p {
+            font-size: 1.2rem;
+            max-width: 700px;
+            margin: 0 auto;
+            opacity: 0.9;
+        }
+        
+        .app-container {
+            background-color: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            margin-top: 20px;
+        }
+        
+        .toolbar {
+            background: #2c3e50;
+            padding: 15px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .toolbar button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .toolbar button:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+        }
+        
+        .toolbar button:active {
+            transform: translateY(0);
+        }
+        
+        .toolbar button i {
+            font-size: 18px;
+        }
+        
+        .file-input {
+            display: none;
+        }
+        
+        .file-label {
+            background: #27ae60;
+            padding: 10px 15px;
+            border-radius: 5px;
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+        
+        .file-label:hover {
+            background: #219653;
+        }
+        
+        .editor-container {
+            display: flex;
+            min-height: 600px;
+        }
+        
+        .sidebar {
+            width: 300px;
+            background: #f8f9fa;
+            border-right: 1px solid #dee2e6;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        
+        .edit-options h3 {
+            margin-bottom: 15px;
+            color: #2c3e50;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #3498db;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        
+        .form-group input, 
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ced4da;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        
+        .form-group textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+        
+        .pdf-preview {
+            flex: 1;
+            padding: 20px;
+            overflow: auto;
+            background: #e9ecef;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .pdf-preview canvas {
+            max-width: 100%;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            background: white;
+        }
+        
+        .page-controls {
+            margin: 15px 0;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .page-controls button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        
+        .page-info {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        
+        .status-bar {
+            padding: 15px;
+            background: #2c3e50;
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .editor-message {
+            background: #ffc107;
+            color: #333;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px;
+            text-align: center;
+            font-weight: 600;
+        }
+        
+        .loading {
+            display: flex;
+            justify-content: center;
+            padding: 30px;
+        }
+        
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-left: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .btn-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+        }
+        
+        @media (max-width: 900px) {
+            .editor-container {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                border-right: none;
+                border-bottom: 1px solid #dee2e6;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Browser-Based PDF Editor</h1>
+            <p>Upload, view, edit, and download PDF files directly in your browser - no server processing required!</p>
+        </header>
+        
+        <div class="app-container">
+            <div class="toolbar">
+                <input type="file" id="fileInput" class="file-input" accept=".pdf">
+                <label for="fileInput" class="file-label">
+                    <span class="btn-icon">📁</span> Open PDF
+                </label>
+                <button id="downloadBtn">
+                    <span class="btn-icon">💾</span> Download
+                </button>
+                <button id="addTextBtn">
+                    <span class="btn-icon">✏️</span> Add Text
+                </button>
+                <button id="addImageBtn">
+                    <span class="btn-icon">🖼️</span> Add Image
+                </button>
+                <button id="resetBtn">
+                    <span class="btn-icon">🔄</span> Reset
+                </button>
+            </div>
+            
+            <div class="editor-container">
+                <div class="sidebar">
+                    <div class="edit-options">
+                        <h3>Editing Tools</h3>
+                        
+                        <div class="form-group">
+                            <label for="textContent">Text to Add</label>
+                            <textarea id="textContent" placeholder="Enter text to add to the PDF...">Sample editable text</textarea>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="textX">X Position</label>
+                            <input type="number" id="textX" value="50">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="textY">Y Position</label>
+                            <input type="number" id="textY" value="50">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="fontSize">Font Size</label>
+                            <input type="number" id="fontSize" value="12" min="8" max="72">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="textColor">Text Color</label>
+                            <input type="color" id="textColor" value="#000000">
+                        </div>
+                        
+                        <button id="applyTextBtn" class="toolbar-btn">Apply Text to PDF</button>
+                    </div>
+                </div>
+                
+                <div class="pdf-preview">
+                    <div class="editor-message" id="editorMessage">
+                        Please upload a PDF file to begin editing
+                    </div>
+                    
+                    <div class="loading" id="loadingIndicator" style="display:none;">
+                        <div class="spinner"></div>
+                    </div>
+                    
+                    <div class="page-controls" style="display:none;" id="pageControls">
+                        <button id="prevPage">Previous</button>
+                        <span class="page-info">Page: <span id="currentPage">1</span> of <span id="totalPages">1</span></span>
+                        <button id="nextPage">Next</button>
+                    </div>
+                    
+                    <canvas id="pdfCanvas"></canvas>
+                </div>
+            </div>
+            
+            <div class="status-bar">
+                <div>Browser PDF Editor v1.0</div>
+                <div id="statusText">Ready</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let pdfDoc = null;
+        let currentPage = 1;
+        let pdfBytes = null;
+        let pdfLibDoc = null;
+        
+        // DOM elements
+        const fileInput = document.getElementById('fileInput');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const addTextBtn = document.getElementById('addTextBtn');
+        const applyTextBtn = document.getElementById('applyTextBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const prevPageBtn = document.getElementById('prevPage');
+        const nextPageBtn = document.getElementById('nextPage');
+        const pdfCanvas = document.getElementById('pdfCanvas');
+        const currentPageSpan = document.getElementById('currentPage');
+        const totalPagesSpan = document.getElementById('totalPages');
+        const pageControls = document.getElementById('pageControls');
+        const editorMessage = document.getElementById('editorMessage');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const statusText = document.getElementById('statusText');
+        
+        // Initialize PDF.js
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+        
+        // Event listeners
+        fileInput.addEventListener('change', handleFileSelect);
+        downloadBtn.addEventListener('click', downloadEditedPdf);
+        addTextBtn.addEventListener('click', addTextToPdf);
+        applyTextBtn.addEventListener('click', applyTextToPdf);
+        resetBtn.addEventListener('click', resetEditor);
+        prevPageBtn.addEventListener('click', () => navigatePages(-1));
+        nextPageBtn.addEventListener('click', () => navigatePages(1));
+        
+        // Handle file selection
+        async function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            try {
+                loadingIndicator.style.display = 'flex';
+                editorMessage.style.display = 'none';
+                statusText.textContent = 'Loading PDF...';
+                
+                const arrayBuffer = await file.arrayBuffer();
+                pdfBytes = arrayBuffer;
+                
+                // Load with PDF.js for rendering
+                const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+                pdfDoc = await loadingTask.promise;
+                
+                // Load with PDF-Lib for editing
+                pdfLibDoc = await PDFLib.PDFDocument.load(arrayBuffer);
+                
+                // Update UI
+                totalPagesSpan.textContent = pdfDoc.numPages;
+                currentPage = 1;
+                currentPageSpan.textContent = currentPage;
+                pageControls.style.display = 'flex';
+                
+                // Render first page
+                await renderPage(currentPage);
+                statusText.textContent = 'PDF loaded successfully';
+            } catch (error) {
+                console.error('Error loading PDF:', error);
+                editorMessage.textContent = 'Error loading PDF: ' + error.message;
+                editorMessage.style.display = 'block';
+                editorMessage.style.background = '#dc3545';
+                editorMessage.style.color = 'white';
+                statusText.textContent = 'Error loading PDF';
+            } finally {
+                loadingIndicator.style.display = 'none';
+            }
+        }
+        
+        // Render a PDF page
+        async function renderPage(pageNum) {
+            if (!pdfDoc) return;
+            
+            try {
+                loadingIndicator.style.display = 'flex';
+                statusText.textContent = `Rendering page ${pageNum}...`;
+                
+                const page = await pdfDoc.getPage(pageNum);
+                const viewport = page.getViewport({ scale: 1.5 });
+                
+                // Prepare canvas for rendering
+                const context = pdfCanvas.getContext('2d');
+                pdfCanvas.height = viewport.height;
+                pdfCanvas.width = viewport.width;
+                
+                // Render PDF page into canvas context
+                const renderContext = {
+                    canvasContext: context,
+                    viewport: viewport
+                };
+                
+                await page.render(renderContext).promise;
+                currentPageSpan.textContent = pageNum;
+                statusText.textContent = `Page ${pageNum} rendered`;
+            } catch (error) {
+                console.error('Error rendering page:', error);
+                statusText.textContent = 'Error rendering page';
+            } finally {
+                loadingIndicator.style.display = 'none';
+            }
+        }
+        
+        // Navigate between pages
+        function navigatePages(direction) {
+            const newPage = currentPage + direction;
+            if (newPage > 0 && newPage <= pdfDoc.numPages) {
+                currentPage = newPage;
+                renderPage(currentPage);
+            }
+        }
+        
+        // Add text to the PDF
+        async function addTextToPdf() {
+            if (!pdfLibDoc) {
+                alert('Please load a PDF first');
+                return;
+            }
+            
+            try {
+                statusText.textContent = 'Adding text to PDF...';
+                
+                // Get the first page (for simplicity, we'll always edit the first page)
+                const pages = pdfLibDoc.getPages();
+                const firstPage = pages[0];
+                
+                // Get user input
+                const text = document.getElementById('textContent').value;
+                const x = parseInt(document.getElementById('textX').value);
+                const y = parseInt(document.getElementById('textY').value);
+                const fontSize = parseInt(document.getElementById('fontSize').value);
+                const color = document.getElementById('textColor').value;
+                
+                // Convert hex color to RGB
+                const r = parseInt(color.substr(1, 2), 16) / 255;
+                const g = parseInt(color.substr(3, 2), 16) / 255;
+                const b = parseInt(color.substr(5, 2), 16) / 255;
+                
+                // Add text to the page
+                firstPage.drawText(text, {
+                    x: x,
+                    y: y,
+                    size: fontSize,
+                    color: PDFLib.rgb(r, g, b),
+                });
+                
+                // Update the PDF bytes
+                pdfBytes = await pdfLibDoc.save();
+                
+                // Reload the PDF for rendering
+                const loadingTask = pdfjsLib.getDocument({ data: pdfBytes });
+                pdfDoc = await loadingTask.promise;
+                
+                // Re-render the current page
+                await renderPage(currentPage);
+                
+                statusText.textContent = 'Text added successfully';
+            } catch (error) {
+                console.error('Error adding text:', error);
+                statusText.textContent = 'Error adding text';
+            }
+        }
+        
+        // Apply text to PDF (for demonstration)
+        function applyTextToPdf() {
+            addTextToPdf();
+        }
+        
+        // Download edited PDF
+        async function downloadEditedPdf() {
+            if (!pdfLibDoc) {
+                alert('Please load and edit a PDF first');
+                return;
+            }
+            
+            try {
+                statusText.textContent = 'Preparing download...';
+                
+                // Create a Blob from the PDF bytes
+                const editedPdfBytes = await pdfLibDoc.save();
+                const blob = new Blob([editedPdfBytes], { type: 'application/pdf' });
+                
+                // Create download link
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = 'edited-document.pdf';
+                link.click();
+                
+                statusText.textContent = 'Download started';
+            } catch (error) {
+                console.error('Error downloading PDF:', error);
+                statusText.textContent = 'Error downloading PDF';
+            }
+        }
+        
+        // Reset the editor
+        function resetEditor() {
+            if (confirm('Are you sure you want to reset the editor? All changes will be lost.')) {
+                // Reset UI
+                fileInput.value = '';
+                pdfDoc = null;
+                currentPage = 1;
+                pdfBytes = null;
+                pdfLibDoc = null;
+                
+                const context = pdfCanvas.getContext('2d');
+                context.clearRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+                
+                pageControls.style.display = 'none';
+                editorMessage.textContent = 'Please upload a PDF file to begin editing';
+                editorMessage.style.display = 'block';
+                editorMessage.style.background = '#ffc107';
+                editorMessage.style.color = '#333';
+                statusText.textContent = 'Ready';
+            }
+        }
+        
+        // Initial UI setup
+        resetEditor();
+    </script>
+</body>
+</html>
